@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Це тобі ♥</title>
+<title>З днем народження!</title>
 <meta name="claude:search" content="Піксельне привітання з днем народження для телефону. Чотири короткі ретро-ігри (повітряна кулька, бджілка в лабіринті, змійка, відбивання сердечка по хмаринках), 8-бітна мелодія Happy Birthday, сердечка й торт зі свічками. Interactive 8-bit birthday card with mini games.">
-<meta property="og:title" content="Це тобі ♥">
-<meta property="og:description" content="Відкривай з телефону і зі звуком">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://unka333.github.io/dlya-tebe/">
+<meta property="og:title" content="З днем народження!">
+<meta property="og:description" content="Цей лінк краще відкрити окремо в браузері">
 <meta name="theme-color" content="#4a1c5c">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff5d8f' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E">
@@ -100,6 +102,13 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #b4486f}
 #cv{display:block;border-radius:6px;box-shadow:0 0 0 3px var(--soft);background:#1b0926;touch-action:none}
 #cv.shake{animation:shake .35s}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:100%;max-width:320px;padding-top:12px;touch-action:none}
+#pad[hidden]{display:none}
+#pad button{height:clamp(46px,8vh,62px);padding:0;display:grid;place-items:center;touch-action:none}
+#pad button.on{transform:translateY(4px);box-shadow:0 1px 0 #b4486f;background:#fff3e6}
+#pad button::before{content:'';width:24px;height:20px;background:var(--bg);clip-path:polygon(50% 0,100% 100%,0 100%)}
+#pad [data-k=up]{grid-area:1/2}#pad [data-k=left]{grid-area:2/1}#pad [data-k=down]{grid-area:2/2}#pad [data-k=right]{grid-area:2/3}
+#pad [data-k=left]::before{transform:rotate(-90deg)}#pad [data-k=down]::before{transform:rotate(180deg)}#pad [data-k=right]::before{transform:rotate(90deg)}
 #over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:22px;font-size:19px;background:rgba(27,9,38,.9);border-radius:6px}
 #over[hidden]{display:none}
 #over h2{font-size:18px}
@@ -112,6 +121,12 @@ button:active{transform:translateY(4px);box-shadow:0 1px 0 #b4486f}
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="over"><h2 id="oTitle"></h2><p id="oText"></p><button id="oBtn"></button></div>
+  </div>
+  <div id="pad" hidden>
+    <button data-k="up" aria-label="Вгору"></button>
+    <button data-k="left" aria-label="Вліво"></button>
+    <button data-k="down" aria-label="Вниз"></button>
+    <button data-k="right" aria-label="Вправо"></button>
   </div>
 </section>
 
@@ -312,7 +327,7 @@ const GAMES = [
   }
 },
 { id:'bee', title:'Бджілка', icon:'bee',
-  help:'Води пальцем туди, куди летіти. Збери 12 квіток. Якщо хмаринка зловить, усі квітки пропадуть!',
+  help:'Води пальцем або тисни на стрілочки. Збери 12 квіток. Якщо хмаринка зловить, усі квітки пропадуть!',
   map:["###########","#*...#...*#","#.##.#.##.#","#.#..*..#.#","#.#.###.#.#","#*...#...*#","###.#.#.###","#*..#*#..*#","#.#.....#.#","#.#.###.#.#","#..*.#.*..#","#.##...##.#","#*.......*#","###########"],
   start() {
     this.img = this.img || backdrop(r => {
@@ -378,7 +393,7 @@ const GAMES = [
   }
 },
 { id:'snake', title:'Змійка', icon:'snake',
-  help:'Води пальцем туди, куди повзти. З’їж 7 сердечок. Крізь стінки можна!',
+  help:'Води пальцем або тисни на стрілочки. З’їж 7 сердечок. Крізь стінки можна!',
   start() {
     this.img = this.img || backdrop(r => {
       r(0, 0, 240, 320, '#1b0926');
@@ -531,6 +546,7 @@ function overlay(title, text, btn, fn) {
 }
 function open(g) {
   audioOn(); cur = g; running = false; fx = []; toastT = 0; volume(.4);
+  $('pad').hidden = !g.key;
   show('game'); g.start(); fit();
   overlay(g.title, g.help, 'Поїхали!', () => { $('over').hidden = true; running = true; });
 }
@@ -561,11 +577,27 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 
-// ---------- керування: тільки пальцем, по всьому екрану гри ----------
+// ---------- сенсорні стрілки (змійка і бджілка), палець можна не відривати ----------
+let padKey = null;
+function padPress(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest('#pad button');
+  if (!b || b.dataset.k === padKey) return;
+  padOff(); padKey = b.dataset.k; b.classList.add('on');
+  if (running && cur.key) { cur.key(padKey); buzz(8); }
+}
+function padOff() {
+  padKey = null;
+  document.querySelectorAll('#pad .on').forEach(b => b.classList.remove('on'));
+}
+$('pad').addEventListener('pointerdown', e => { padKey = null; padPress(e); });
+$('pad').addEventListener('pointermove', e => { if (padKey) padPress(e); });
+['pointerup', 'pointercancel'].forEach(n => addEventListener(n, padOff));
+
+// ---------- керування пальцем по всьому екрану гри ----------
 let sx = null, sy = 0;
 const toGame = x => { const b = cv.getBoundingClientRect(); return (x - b.left) / b.width * 240; };
 $('game').addEventListener('pointerdown', e => {
-  if (!running || !e.isPrimary || e.target.closest('button')) return;
+  if (!running || !e.isPrimary || e.target.closest('button, #pad')) return;
   sx = e.clientX; sy = e.clientY;
   if (cur.down) cur.down();
   if (cur.point) cur.point(toGame(e.clientX));
